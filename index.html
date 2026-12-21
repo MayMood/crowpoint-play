@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crowpoint Manor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crowpoint">
+<meta name="theme-color" content="#001b40">
+<style>
+html,body{margin:0;height:100%;background:#001b40;color:#fff3d6;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;background:#000}
+.cover{position:fixed;inset:0;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#001b40;font:600 18px/1.45 ui-monospace,Menlo,Consolas,monospace}
+h1{margin:0;font-size:clamp(40px,9vw,72px);line-height:1;font-weight:700;color:#e8cb82;text-shadow:4px 4px 0 #82211d}
+.cover p{margin:0;max-width:34ch}
+.small{font-size:15px;color:#cdd2da}
+#bar{width:min(280px,70vw);height:14px;border:3px solid #e8cb82}
+#fill{height:100%;width:0;background:#b63c35}
+#turn{display:none;z-index:5;background:#001b40ee}
+#turn svg{width:72px;height:72px}
+@media (orientation:portrait) and (max-width:900px){#turn.on{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load" class="cover">
+<h1>Crowpoint Manor</h1>
+<div id="bar" role="progressbar" aria-label="Loading"><div id="fill"></div></div>
+<p id="msg">Loading the case files…</p>
+<p class="small" id="tip" hidden>To install: in Safari tap Share, then Add to Home Screen. Open it once online and it then plays offline.</p>
+<p class="small">Tap to use, talk and take. Hold your finger on something to look at it. Tap the detective for a hint.</p>
+</div>
+<div id="turn" class="cover on" aria-live="polite">
+<svg viewBox="0 0 24 24" fill="none" stroke="#e8cb82" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M20 9a8 8 0 0 1 0 6M4 9a8 8 0 0 0 0 6"/></svg>
+<p>Turn your phone sideways to play.</p>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id), canvas = $("unity-canvas");
+  const fail = m => { $("load").style.display = "grid"; $("bar").style.display = "none"; $("msg").textContent = "The game could not start: " + m; };
+  for (const t of ["touchmove", "gesturestart", "dblclick", "contextmenu"]) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+  const show = p => { $("fill").style.width = Math.round(100 * p) + "%"; };
+  // Offline: the service worker keeps every game file after the first launch
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
+  if (!standalone) $("tip").hidden = false;
+
+  const turn = () => $("turn").classList.toggle("on", innerHeight > innerWidth);
+  addEventListener("resize", turn); turn();
+
+  const s = document.createElement("script");
+  s.src = "Build/Web.loader.js";
+  s.onerror = () => fail("a file did not load.");
+  s.onload = () => createUnityInstance(canvas, {
+    dataUrl: "Build/Web.data", frameworkUrl: "Build/Web.framework.js", codeUrl: "Build/Web.wasm",
+    streamingAssetsUrl: "StreamingAssets", companyName: "MayMood Games", productName: "Crowpoint Manor", productVersion: "0.1",
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2), autoSyncPersistentDataPath: true,
+    showBanner: (m, type) => { if (type === "error") fail(m); }
+  }, show)
+    .then(u => { window.crowpoint = u; $("load").style.display = "none"; })
+    .catch(e => fail(String(e && e.message || e)));
+  document.body.append(s);
+}
+</script>
+</body>
+</html>
