@@ -3,68 +3,109 @@
 <head>
 <meta charset="utf-8">
 <title>Crowpoint Manor</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Crowpoint">
-<meta name="theme-color" content="#001b40">
+<meta name="theme-color" content="#0d0f1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <style>
-html,body{margin:0;height:100%;background:#001b40;color:#fff3d6;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;background:#000}
-.cover{position:fixed;inset:0;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#001b40;font:600 18px/1.45 ui-monospace,Menlo,Consolas,monospace}
-h1{margin:0;font-size:clamp(40px,9vw,72px);line-height:1;font-weight:700;color:#e8cb82;text-shadow:4px 4px 0 #82211d}
-.cover p{margin:0;max-width:34ch}
-.small{font-size:15px;color:#cdd2da}
-#bar{width:min(280px,70vw);height:14px;border:3px solid #e8cb82}
-#fill{height:100%;width:0;background:#b63c35}
-#turn{display:none;z-index:5;background:#001b40ee}
-#turn svg{width:72px;height:72px}
-@media (orientation:portrait) and (max-width:900px){#turn.on{display:grid}}
+html,body{margin:0;height:100%;background:#0d0f1a;color:#fff3dc;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#0d0f1a;font:500 17px/1.45 ui-monospace,Menlo,monospace}
+#load h1{margin:0;font-size:44px;line-height:1;color:#e8b84f}
+#load p{margin:0;max-width:32ch}
+#bar{width:min(260px,70vw);height:14px;border:3px solid #fff3dc}
+#fill{height:100%;width:0;background:#e8b84f}
+button{font:inherit;font-weight:700;color:#0d0f1a;background:#e8b84f;border:0;padding:14px 28px;min-height:48px}
+#turn{position:fixed;inset:0;display:none;place-content:center;padding:24px;text-align:center;background:#0d0f1a;font:500 20px/1.45 ui-monospace,Menlo,monospace}
+@media (orientation:portrait) and (pointer:coarse){#load[hidden]~#turn{display:grid}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
-<div id="load" class="cover">
+<div id="load">
 <h1>Crowpoint Manor</h1>
 <div id="bar" role="progressbar" aria-label="Loading"><div id="fill"></div></div>
-<p id="msg">Loading the case files…</p>
-<p class="small" id="tip" hidden>To install: in Safari tap Share, then Add to Home Screen. Open it once online and it then plays offline.</p>
-<p class="small">Tap to use, talk and take. Hold your finger on something to look at it. Tap the detective for a hint.</p>
+<p id="msg">Saving the game to this phone.</p>
+<button id="go" hidden>Play here anyway</button>
 </div>
-<div id="turn" class="cover on" aria-live="polite">
-<svg viewBox="0 0 24 24" fill="none" stroke="#e8cb82" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M20 9a8 8 0 0 1 0 6M4 9a8 8 0 0 0 0 6"/></svg>
-<p>Turn your phone sideways to play.</p>
-</div>
+<div id="turn">Turn your phone sideways to play.</div>
 <script>
 {
+  const V = "6881ec705a", SIZES = {"Build/Web.loader.js": 19430, "Build/Web.framework.js": 489641, "Build/Web.wasm": 53294395, "Build/Web.data": 23301220};
   const $ = id => document.getElementById(id), canvas = $("unity-canvas");
-  const fail = m => { $("load").style.display = "grid"; $("bar").style.display = "none"; $("msg").textContent = "The game could not start: " + m; };
+  const bar = k => { $("fill").style.width = Math.round(k * 100) + "%"; };
+  const fail = m => { $("load").hidden = false; $("bar").hidden = true; $("msg").textContent = "The game could not start: " + m; };
   for (const t of ["touchmove", "gesturestart", "dblclick", "contextmenu"]) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-  const show = p => { $("fill").style.width = Math.round(100 * p) + "%"; };
-  // Offline: the service worker keeps every game file after the first launch
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-  const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
-  if (!standalone) $("tip").hidden = false;
+  const url = f => new URL(f + "?v=" + V, location.href).href;
 
-  const turn = () => $("turn").classList.toggle("on", innerHeight > innerWidth);
-  addEventListener("resize", turn); turn();
-
-  const s = document.createElement("script");
-  s.src = "Build/Web.loader.js";
-  s.onerror = () => fail("a file did not load.");
-  s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/Web.data", frameworkUrl: "Build/Web.framework.js", codeUrl: "Build/Web.wasm",
-    streamingAssetsUrl: "StreamingAssets", companyName: "MayMood Games", productName: "Crowpoint Manor", productVersion: "0.1",
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2), autoSyncPersistentDataPath: true,
-    showBanner: (m, type) => { if (type === "error") fail(m); }
-  }, show)
-    .then(u => { window.crowpoint = u; $("load").style.display = "none"; })
-    .catch(e => fail(String(e && e.message || e)));
-  document.body.append(s);
+  // every game file goes into this phone's cache once; sw.js then answers from there, with or without a network
+  const save = async () => {
+    const cache = await caches.open("crowpoint-" + V), files = Object.keys(SIZES);
+    const all = files.reduce((n, f) => n + SIZES[f], 0);
+    let done = 0;
+    for (const f of files) {
+      if (!(await cache.match(url(f)))) {
+        const r = await fetch(url(f));
+        if (!r.ok) throw new Error(f + " did not download (" + r.status + ").");
+        const rd = r.body.getReader(), parts = [];
+        for (let got = 0; ;) {
+          const x = await rd.read();
+          if (x.done) break;
+          parts.push(x.value); got += x.value.length; bar(0.8 * Math.min(1, (done + got) / all));
+        }
+        const blob = new Blob(parts);
+        if (blob.size !== SIZES[f]) throw new Error("the download was cut short. Open it again with a connection.");
+        await cache.put(url(f), new Response(blob, { headers: { "Content-Type": r.headers.get("Content-Type") || "application/octet-stream" } }));
+      }
+      done += SIZES[f]; bar(0.8 * done / all);
+    }
+    // save this version's own page too. The query gets past sw.js, which would answer with the previous version's page
+    const home = new URL("./", location.href).href;
+    if (!(await cache.match(home))) {
+      const html = await fetch(home + "?fresh=" + V).then(r => r.text()).catch(() => "");
+      if (!html.includes('V = "' + V + '"')) return;   // not this version's page: keep the previous version for offline, play this one now
+      await cache.put(home, new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+    }
+    for (const k of await caches.keys()) if (k.startsWith("crowpoint-") && k !== "crowpoint-" + V) await caches.delete(k);
+  };
+  const play = () => {
+    $("msg").textContent = "Starting.";
+    const s = document.createElement("script");
+    s.src = url("Build/Web.loader.js");
+    s.onerror = () => fail("a file did not load.");
+    s.onload = () => createUnityInstance(canvas, {
+      dataUrl: url("Build/Web.data"), frameworkUrl: url("Build/Web.framework.js"), codeUrl: url("Build/Web.wasm"),
+      streamingAssetsUrl: "StreamingAssets", companyName: "MayMood", productName: "CrowPoint 2", productVersion: ".5",
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2), autoSyncPersistentDataPath: true,
+      showBanner: (m, type) => { if (type === "error") fail(m); }
+    }, p => bar(0.8 + 0.2 * p))
+      .then(u => { window.crowpoint = u; $("load").hidden = true; })
+      .catch(e => fail(String(e && e.message || e)));
+    document.body.append(s);
+  };
+  (async () => {
+    const app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    if (!app && /iPhone|iPad/.test(navigator.userAgent)) {
+      // the Home Screen app keeps its own storage, so the download belongs there, not in the Safari tab
+      $("bar").hidden = true; $("go").hidden = false;
+      $("msg").textContent = "To play offline: tap Share, then Add to Home Screen. Open Crowpoint from its icon once while you have a connection.";
+      await new Promise(r => $("go").addEventListener("click", r, { once: true }));
+      $("go").hidden = true; $("bar").hidden = false; $("msg").textContent = "Saving the game to this phone.";
+    }
+    await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }); setTimeout(r, 4000); });
+    navigator.storage?.persist?.().catch(() => {});
+    await save();
+    play();
+  })().catch(e => fail(String(e && e.message || e)));
 }
 </script>
 </body>
